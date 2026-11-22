@@ -89,6 +89,7 @@ def mark_messages_as_read(
     }
 
 
+
 @router.get(
     "/conversations",
     response_model=list[ConversationResponse]
@@ -122,14 +123,23 @@ def get_conversations(
             })
 
             if other_user:
+
+                unread_count = messages_collection.count_documents({
+                    "sender_id": other_user_id,
+                    "receiver_id": current_user_id,
+                    "is_read": False
+                })
+
                 conversations[other_user_id] = {
                     "user_id": other_user_id,
                     "username": other_user["username"],
                     "last_message": message["content"],
-                    "last_message_time": message["created_at"]
+                    "last_message_time": message["created_at"],
+                    "unread_count": unread_count
                 }
 
     return list(conversations.values())
+
 
 
 @router.get(

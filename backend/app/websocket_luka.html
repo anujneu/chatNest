@@ -1,0 +1,52 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Anuj WebSocket</title>
+  </head>
+  <body>
+    <h2>Anuj WebSocket</h2>
+
+    <input id="messageInput" placeholder="Message" />
+    <button onclick="sendMessage()">Send</button>
+
+    <div id="messages"></div>
+
+    <script>
+      const token =
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiNmFjMjM2YmI5ZDFlZDc2ZWZlYjYzMzIzIiwiZXhwIjoxNzk1NDM0MTc1fQ.1WSY3SjvU6OnO1tkKsc1hchArKlCFrAgCfiZeheruO4";
+      const bronnyId = "6ac237909d1ed76efeb63324";
+
+      const socket = new WebSocket(
+        "ws://127.0.0.1:8000/messages/ws?token=" + token,
+      );
+
+      socket.onopen = function () {
+        document.getElementById("messages").innerHTML +=
+          "<p>🟢 luka connected</p>";
+      };
+
+      socket.onmessage = function (event) {
+        document.getElementById("messages").innerHTML +=
+          "<p>Server: " + event.data + "</p>";
+      };
+
+      socket.onclose = function () {
+        document.getElementById("messages").innerHTML +=
+          "<p>🔴 luka disconnected</p>";
+      };
+
+      function sendMessage() {
+        const input = document.getElementById("messageInput");
+
+        const message = {
+          receiver_id: bronnyId,
+          content: input.value,
+        };
+
+        socket.send(JSON.stringify(message));
+
+        input.value = "";
+      }
+    </script>
+  </body>
+</html>

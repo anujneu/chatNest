@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Ram WebSocket</title>
+</head>
+<body>
+
+<h2>Ram WebSocket</h2>
+
+<div id="messages"></div>
+
+<script>
+
+const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiNmFjMjM3OTA5ZDFlZDc2ZWZlYjYzMzI0IiwiZXhwIjoxNzkxNDc0NDg4fQ.z0utbYFYowT_BjyK4H5cm8UqoVk-RiOSvMH7D2xkHM0";
+
+const socket = new WebSocket(
+    "ws://127.0.0.1:8000/messages/ws?token=" + token
+);
+
+socket.onopen = function() {
+    document.getElementById("messages").innerHTML +=
+        "<p>🟢 bronny connected</p>";
+};
+
+socket.onmessage = function(event) {
+    document.getElementById("messages").innerHTML +=
+        "<p>Message: " + event.data + "</p>";
+};
+
+socket.onclose = function() {
+    document.getElementById("messages").innerHTML +=
+        "<p>🔴 Ram disconnected</p>";
+};
+
+</script>
+
+</body>
+</html>

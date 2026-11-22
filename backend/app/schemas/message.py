@@ -19,3 +19,4 @@ class ConversationResponse(BaseModel):
     username: str
     last_message: str
     last_message_time: str
+    unread_count: int
