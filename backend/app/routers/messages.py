@@ -198,13 +198,52 @@ async def websocket_endpoint(websocket: WebSocket):
         await websocket.close(code=1008)
         return
 
+    
     user_id = str(current_user["_id"])
 
     await manager.connect(user_id, websocket)
 
     try:
 
+        # Find messages that have not been delivered yet
+        pending_messages = messages_collection.find({
+            "receiver_id": user_id,
+            "$or": [
+                {"is_delivered": False},
+                {"is_delivered": {"$exists": False}}
+            ]
+        }).sort("created_at", 1)
+
+        # Send pending messages to the newly connected user
+        for message in pending_messages:
+
+            message_response = {
+                "id": str(message["_id"]),
+                "sender_id": message["sender_id"],
+                "receiver_id": message["receiver_id"],
+                "content": message["content"],
+                "created_at": message["created_at"],
+                "is_delivered": True,
+                "is_read": message.get("is_read", False)
+            }
+
+            await websocket.send_text(
+                json.dumps(message_response)
+            )
+
+            # Update delivery status after successful sending
+            messages_collection.update_one(
+                {"_id": message["_id"]},
+                {
+                    "$set": {
+                        "is_delivered": True
+                    }
+                }
+            )
+
+        # Continue listening for new messages
         while True:
+
 
             data = await websocket.receive_text()
 
