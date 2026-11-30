@@ -10,7 +10,7 @@ from fastapi import (
     WebSocketDisconnect
 )
 
-from app.connection_manager import ConnectionManager
+from app.connection_manager import manager
 from app.database import messages_collection, users_collection
 from app.dependencies.auth import (
     get_current_user,
@@ -27,8 +27,6 @@ router = APIRouter(
     prefix="/messages",
     tags=["Messages"]
 )
-
-manager = ConnectionManager()
 
 
 @router.post("/", response_model=MessageResponse)
@@ -203,6 +201,12 @@ async def websocket_endpoint(websocket: WebSocket):
 
     await manager.connect(user_id, websocket)
 
+    # Send the current online users to the newly connected user
+    await websocket.send_json({
+        "type": "online_users",
+        "user_ids": manager.get_online_users()
+    })
+
     try:
 
         # Find messages that have not been delivered yet
@@ -245,6 +249,7 @@ async def websocket_endpoint(websocket: WebSocket):
         while True:
 
 
+            
             data = await websocket.receive_text()
 
             print("Received:", data)
@@ -252,10 +257,97 @@ async def websocket_endpoint(websocket: WebSocket):
             try:
                 message_data = json.loads(data)
 
+            except Exception:
+                await websocket.send_text(
+                    json.dumps({
+                        "status": "error",
+                        "message": "Invalid JSON format"
+                    })
+                )
+                continue
+
+
+            # Handle read receipt event
+            if message_data.get("type") == "mark_read":
+
+                sender_id = message_data.get("sender_id")
+
+                if not sender_id or not ObjectId.is_valid(sender_id):
+
+                    await websocket.send_text(
+                        json.dumps({
+                            "status": "error",
+                            "message": "Invalid sender ID"
+                        })
+                    )
+                    continue
+
+                # Find unread messages sent by the other user
+                unread_messages = list(messages_collection.find({
+                    "sender_id": sender_id,
+                    "receiver_id": user_id,
+                    "is_read": False
+                }))
+
+                message_ids = [
+                    str(message["_id"])
+                    for message in unread_messages
+                ]
+
+                # Update messages as read
+                result = messages_collection.update_many(
+                    {
+                        "sender_id": sender_id,
+                        "receiver_id": user_id,
+                        "is_read": False
+                    },
+                    {
+                        "$set": {
+                            "is_read": True
+                        }
+                    }
+                )
+
+                # Notify the original sender
+                if result.modified_count > 0:
+
+                    await manager.send_personal_message(
+                        json.dumps({
+                            "type": "read_receipt",
+                            "reader_id": user_id,
+                            "message_ids": message_ids
+                        }),
+                        sender_id
+                    )
+
+                # Confirm to the receiver
+                await websocket.send_text(
+                    json.dumps({
+                        "type": "read_receipt_ack",
+                        "sender_id": sender_id,
+                        "updated_count": result.modified_count
+                    })
+                )
+
+                continue
+
+
+            # Handle normal messages
+            try:
                 receiver_id = message_data["receiver_id"]
                 content = message_data["content"]
 
-            except Exception as e:
+            except Exception:
+
+                await websocket.send_text(
+                    json.dumps({
+                        "status": "error",
+                        "message": "Invalid message format"
+                    })
+                )
+
+                continue
+
 
                 print("Invalid message:", e)
 
@@ -354,9 +446,5 @@ async def websocket_endpoint(websocket: WebSocket):
                 )
 
     except WebSocketDisconnect:
-
-        manager.disconnect(user_id)
-
-        print(
-            f"{current_user['username']} disconnected"
-        )
+        await manager.disconnect(user_id)
+        print(f"{current_user['username']} disconnected")

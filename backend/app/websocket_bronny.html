@@ -9,8 +9,9 @@
     <div id="messages"></div>
 
     <script>
+      const lukaId = "6ac236bb9d1ed76efeb63323";
       const token =
-        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiNmFjMjM3OTA5ZDFlZDc2ZWZlYjYzMzI0IiwiZXhwIjoxNzk1NjA4NDU2fQ.G4lA0K9rbdbbLkurXdY7fVGCIEIVeuLSM3b5_N7HwHg";
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiNmFjMjM3OTA5ZDFlZDc2ZWZlYjYzMzI0IiwiZXhwIjoxNzk2MTM2MDkyfQ.-OU4e34ehS6Jp7_TboAkuNYybyitpZUJPOOWJzM8ZHQ";
 
       const socket = new WebSocket(
         "ws://127.0.0.1:8000/messages/ws?token=" + token,
@@ -22,14 +23,66 @@
       };
 
       socket.onmessage = function (event) {
-        document.getElementById("messages").innerHTML +=
-          "<p>Message: " + event.data + "</p>";
+        const data = JSON.parse(event.data);
+
+        // Initial list of online users
+        if (data.type === "online_users") {
+          document.getElementById("messages").innerHTML +=
+            "<p>Currently online: " + data.user_ids.join(", ") + "</p>";
+        }
+
+        // User online/offline notification
+        else if (data.type === "user_status") {
+          const statusIcon = data.status === "online" ? "🟢" : "⚫";
+
+          document.getElementById("messages").innerHTML +=
+            "<p>" +
+            statusIcon +
+            " User " +
+            data.user_id +
+            " is " +
+            data.status +
+            "</p>";
+        }
+
+        // Existing read receipt notification
+        else if (data.type === "read_receipt") {
+          document.getElementById("messages").innerHTML +=
+            "<p>✓✓ Ram has read " + data.message_ids.length + " message(s)</p>";
+        }
+
+        // Other server messages
+        else {
+          document.getElementById("messages").innerHTML +=
+            "<p>Server: " + event.data + "</p>";
+        }
       };
 
       socket.onclose = function () {
         document.getElementById("messages").innerHTML +=
           "<p>🔴 Ram disconnected</p>";
       };
+
+      function markMessagesAsRead() {
+        const message = {
+          type: "mark_read",
+          sender_id: lukaId,
+        };
+
+        if (socket.readyState === WebSocket.OPEN) {
+          socket.send(JSON.stringify(message));
+
+          document.getElementById("messages").innerHTML +=
+            "<p>📖 Sent read request to server</p>";
+        } else {
+          alert("WebSocket is not connected");
+        }
+      }
     </script>
+    <h2>bronny WebSocket</h2>
+
+    <button onclick="markMessagesAsRead()">Mark Luka's Messages as Read</button>
+
+    <div id="messages"></div>
   </body>
 </html>

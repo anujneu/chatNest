@@ -13,7 +13,7 @@
 
     <script>
       const token =
-        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiNmFjMjM2YmI5ZDFlZDc2ZWZlYjYzMzIzIiwiZXhwIjoxNzk1NjA4MjQ1fQ.im3219nH-u-xIN8wfdlHsZX5IX99P5cEfifpanlNBsk";
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiNmFjMjM2YmI5ZDFlZDc2ZWZlYjYzMzIzIiwiZXhwIjoxNzk2MTM1OTczfQ.V1VmyL_j3g5BgkhjE5Z0Kcbcr3aG8ofVtNwAEOP-jzQ";
       const bronnyId = "6ac237909d1ed76efeb63324";
 
       const socket = new WebSocket(
@@ -26,8 +26,39 @@
       };
 
       socket.onmessage = function (event) {
-        document.getElementById("messages").innerHTML +=
-          "<p>Server: " + event.data + "</p>";
+        const data = JSON.parse(event.data);
+
+        // Initial list of online users
+        if (data.type === "online_users") {
+          document.getElementById("messages").innerHTML +=
+            "<p>Currently online: " + data.user_ids.join(", ") + "</p>";
+        }
+
+        // User online/offline notification
+        else if (data.type === "user_status") {
+          const statusIcon = data.status === "online" ? "🟢" : "⚫";
+
+          document.getElementById("messages").innerHTML +=
+            "<p>" +
+            statusIcon +
+            " User " +
+            data.user_id +
+            " is " +
+            data.status +
+            "</p>";
+        }
+
+        // Existing read receipt notification
+        else if (data.type === "read_receipt") {
+          document.getElementById("messages").innerHTML +=
+            "<p>✓✓ Ram has read " + data.message_ids.length + " message(s)</p>";
+        }
+
+        // Other server messages
+        else {
+          document.getElementById("messages").innerHTML +=
+            "<p>Server: " + event.data + "</p>";
+        }
       };
 
       socket.onclose = function () {
